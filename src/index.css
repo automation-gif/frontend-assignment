@@ -1,0 +1,120 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-serif: "Newsreader", Georgia, "Times New Roman", serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+:root {
+  --radius: 0.5rem;
+  --background: #faf9f6;
+  --foreground: #181715;
+  --card: #ffffff;
+  --card-foreground: #181715;
+  --popover: #ffffff;
+  --popover-foreground: #181715;
+  --sidebar: #f3f1eb;
+  --sidebar-foreground: #2c2a25;
+  --sidebar-border: #e4e0d5;
+  --primary: #181715;
+  --primary-foreground: #faf9f6;
+  --secondary: #efece4;
+  --secondary-foreground: #2c2a25;
+  --muted: #f2efe8;
+  --muted-foreground: #6b665c;
+  --accent: #efece4;
+  --accent-foreground: #181715;
+  --destructive: #c43628;
+  --destructive-foreground: #ffffff;
+  --border: #e5e1d6;
+  --input: #dfdace;
+  --ring: #8f6b43;
+}
+
+.dark {
+  --background: #111110;
+  --foreground: #f2efe9;
+  --card: #181715;
+  --card-foreground: #f2efe9;
+  --popover: #1e1d1a;
+  --popover-foreground: #f2efe9;
+  --sidebar: #141311;
+  --sidebar-foreground: #d8d4cb;
+  --sidebar-border: #272520;
+  --primary: #f2efe9;
+  --primary-foreground: #141311;
+  --secondary: #22201c;
+  --secondary-foreground: #e6e2d8;
+  --muted: #1d1c19;
+  --muted-foreground: #969084;
+  --accent: #24221e;
+  --accent-foreground: #f2efe9;
+  --destructive: #e05344;
+  --destructive-foreground: #ffffff;
+  --border: #292722;
+  --input: #302d27;
+  --ring: #c49257;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  html,
+  body {
+    overflow-x: hidden;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans text-sm leading-normal;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--muted-foreground);
+}
