@@ -95,7 +95,8 @@ export function enrichWorkItem(
 
   const todayDate = parseISO(todayIso);
   const dueDate = parseISO(item.due);
-  const diffDays = differenceInCalendarDays(dueDate, todayDate);
+  const rawDiffDays = differenceInCalendarDays(dueDate, todayDate);
+  const diffDays = Number.isNaN(rawDiffDays) ? 0 : rawDiffDays;
   const daysOverdue = isOverdue ? Math.max(1, -diffDays) : 0;
 
   let attentionCategory: AttentionCategory | null = null;
@@ -118,8 +119,11 @@ export function enrichWorkItem(
     attentionRank = 5;
   }
 
+  const safeOwners = Array.isArray(item.owners) ? item.owners : [];
+
   return {
     ...item,
+    owners: safeOwners,
     isDone,
     isOverdue,
     isBlocked,
@@ -129,7 +133,7 @@ export function enrichWorkItem(
     daysUntilDue: diffDays,
     attentionCategory,
     attentionRank,
-    resolvedOwners: item.owners.map((initials) => resolveOwner(initials, peopleMap)),
+    resolvedOwners: safeOwners.map((initials) => resolveOwner(initials, peopleMap)),
   };
 }
 
@@ -160,6 +164,29 @@ export function computeAttentionMetrics(items: EnrichedWorkItem[]): AttentionMet
 }
 
 /**
+ * Deterministic comparator placing the most urgent jobs first:
+ * 1. Attention tier (overdue blocked -> overdue -> blocked -> urgent -> due today -> other -> done)
+ * 2. Priority weight (urgent -> high -> normal -> low)
+ * 3. Earliest due date
+ * 4. Job ID
+ */
+export function compareByUrgency(a: EnrichedWorkItem, b: EnrichedWorkItem): number {
+  const rankA = a.isDone ? 100 : a.attentionRank;
+  const rankB = b.isDone ? 100 : b.attentionRank;
+  if (rankA !== rankB) {
+    return rankA - rankB;
+  }
+
+  const priorityDiff = PRIORITY_WEIGHT[b.priority] - PRIORITY_WEIGHT[a.priority];
+  if (priorityDiff !== 0) return priorityDiff;
+
+  if (a.due !== b.due) {
+    return a.due < b.due ? -1 : 1;
+  }
+  return a.id.localeCompare(b.id);
+}
+
+/**
  * Returns deduplicated jobs requiring immediate attention, ordered strictly:
  * 1. Overdue blocked jobs
  * 2. Other overdue jobs
@@ -170,19 +197,7 @@ export function computeAttentionMetrics(items: EnrichedWorkItem[]): AttentionMet
 export function getNeedsAttentionItems(items: EnrichedWorkItem[]): EnrichedWorkItem[] {
   return items
     .filter((item) => item.attentionCategory !== null)
-    .sort((a, b) => {
-      if (a.attentionRank !== b.attentionRank) {
-        return a.attentionRank - b.attentionRank;
-      }
-      // Within same attention tier, prioritize higher urgency, then older due date
-      const priorityDiff = PRIORITY_WEIGHT[b.priority] - PRIORITY_WEIGHT[a.priority];
-      if (priorityDiff !== 0) return priorityDiff;
-
-      if (a.due !== b.due) {
-        return a.due < b.due ? -1 : 1;
-      }
-      return a.id.localeCompare(b.id);
-    });
+    .sort(compareByUrgency);
 }
 
 export function applyWorkFilters(

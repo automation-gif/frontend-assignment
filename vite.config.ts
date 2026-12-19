@@ -22,7 +22,7 @@ function serveAssignmentData(): Plugin {
         const cleanPath = (req.url ?? "").split("?")[0].replace(/^\/+/, "");
         const target = path.resolve(dataDir, cleanPath);
         if (
-          !target.startsWith(dataDir) ||
+          !target.startsWith(dataDir + path.sep) ||
           !fs.existsSync(target) ||
           fs.statSync(target).isDirectory()
         ) {
@@ -54,6 +54,37 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": path.resolve(rootDir, "src"),
+    },
+  },
+  build: {
+    sourcemap: false,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          const normalized = id.replace(/\\/g, "/");
+          if (!normalized.includes("node_modules")) return;
+          if (
+            normalized.includes("/node_modules/react-dom/") ||
+            normalized.includes("/node_modules/react/") ||
+            normalized.includes("/node_modules/scheduler/")
+          ) {
+            return "react-vendor";
+          }
+          if (normalized.includes("/node_modules/@radix-ui/")) {
+            return "radix-vendor";
+          }
+          if (normalized.includes("/node_modules/@tanstack/")) {
+            return "table-vendor";
+          }
+          if (
+            normalized.includes("/node_modules/lucide-react/") ||
+            normalized.includes("/node_modules/date-fns/") ||
+            normalized.includes("/node_modules/sonner/")
+          ) {
+            return "ui-vendor";
+          }
+        },
+      },
     },
   },
 });

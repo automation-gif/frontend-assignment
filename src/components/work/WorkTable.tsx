@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   flexRender,
   getCoreRowModel,
@@ -6,6 +6,7 @@ import {
   getSortedRowModel,
   useReactTable,
   type ColumnDef,
+  type OnChangeFn,
   type SortingState,
 } from "@tanstack/react-table";
 import {
@@ -38,6 +39,7 @@ import { PriorityBadge } from "@/components/shared/PriorityBadge";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { cn } from "@/lib/utils";
 import {
+  compareByUrgency,
   formatDisplayDate,
   PRIORITY_WEIGHT,
   STATUS_WEIGHT,
@@ -47,25 +49,50 @@ import type { EnrichedWorkItem } from "@/types/work";
 interface WorkTableProps {
   items: EnrichedWorkItem[];
   onSelectItem: (item: EnrichedWorkItem) => void;
+  sorting?: SortingState;
+  onSortingChange?: OnChangeFn<SortingState>;
+  pageSize?: number;
+  onPageSizeChange?: (pageSize: number) => void;
 }
 
-export function WorkTable({ items, onSelectItem }: WorkTableProps) {
-  const [sorting, setSorting] = useState<SortingState>([
+export function WorkTable({
+  items,
+  onSelectItem,
+  sorting: controlledSorting,
+  onSortingChange: controlledOnSortingChange,
+  pageSize: controlledPageSize,
+  onPageSizeChange: controlledOnPageSizeChange,
+}: WorkTableProps) {
+  const [internalSorting, setInternalSorting] = useState<SortingState>([
     { id: "attentionRank", desc: false },
   ]);
+  const [internalPageSize, setInternalPageSize] = useState(25);
+  const [pageIndex, setPageIndex] = useState(0);
+
+  const sorting = controlledSorting ?? internalSorting;
+  const setSorting = controlledOnSortingChange ?? setInternalSorting;
+  const pageSize = controlledPageSize ?? internalPageSize;
+
+  // Reset to page 0 whenever the filtered/sorted dataset shrinks past the current page
+  useEffect(() => {
+    const maxPage = Math.max(0, Math.ceil(items.length / pageSize) - 1);
+    if (pageIndex > maxPage) {
+      setPageIndex(0);
+    }
+  }, [items.length, pageSize, pageIndex]);
 
   const columns = useMemo<ColumnDef<EnrichedWorkItem>[]>(
     () => [
       {
         id: "attentionRank",
         accessorFn: (row) => row.attentionRank,
+        sortingFn: (rowA, rowB) =>
+          compareByUrgency(rowA.original, rowB.original),
         header: () => null,
       },
       {
         accessorKey: "title",
-        header: ({ column }) => (
-          <SortableHeader column={column} label="Job" />
-        ),
+        header: ({ column }) => <SortableHeader column={column} label="Job" />,
         cell: ({ row }) => {
           const item = row.original;
           return (
@@ -87,25 +114,30 @@ export function WorkTable({ items, onSelectItem }: WorkTableProps) {
               />
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <span className="font-mono text-[11px] text-muted-foreground">
+                  <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
                     {item.id}
                   </span>
                   {item.isOverdue && (
-                    <span className="font-mono text-[10px] font-medium text-red-600 dark:text-red-400">
+                    <span className="font-mono text-[10px] font-medium text-red-600 dark:text-red-400 tabular-nums">
                       {item.daysOverdue}d late
                     </span>
                   )}
                 </div>
-                <div
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onSelectItem(item);
+                  }}
                   className={cn(
-                    "text-sm font-medium leading-snug line-clamp-2",
+                    "text-left text-sm font-medium leading-snug line-clamp-2 hover:underline decoration-border underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-xs cursor-pointer",
                     item.isDone
                       ? "text-muted-foreground line-through"
                       : "text-foreground",
                   )}
                 >
                   {item.title}
-                </div>
+                </button>
               </div>
             </div>
           );
@@ -174,13 +206,14 @@ export function WorkTable({ items, onSelectItem }: WorkTableProps) {
       },
       {
         accessorKey: "due",
+        meta: { align: "right" as const },
         header: ({ column }) => (
           <SortableHeader column={column} label="Due" align="right" />
         ),
         cell: ({ row }) => {
           const item = row.original;
           return (
-            <div className="text-right whitespace-nowrap">
+            <div className="text-right whitespace-nowrap tabular-nums">
               <div
                 className={cn(
                   "font-mono text-xs",
@@ -210,7 +243,7 @@ export function WorkTable({ items, onSelectItem }: WorkTableProps) {
         },
       },
     ],
-    [],
+    [onSelectItem],
   );
 
   const table = useReactTable({
@@ -219,20 +252,33 @@ export function WorkTable({ items, onSelectItem }: WorkTableProps) {
     getRowId: (row) => row.id,
     state: {
       sorting,
+      pagination: { pageIndex, pageSize },
       columnVisibility: { attentionRank: false },
     },
-    onSortingChange: setSorting,
+    onSortingChange: (updater) => {
+      setSorting(updater);
+      setPageIndex(0);
+    },
+    onPaginationChange: (updater) => {
+      const next =
+        typeof updater === "function"
+          ? updater({ pageIndex, pageSize })
+          : updater;
+      setPageIndex(next.pageIndex);
+      if (next.pageSize !== pageSize) {
+        if (controlledOnPageSizeChange) {
+          controlledOnPageSizeChange(next.pageSize);
+        } else {
+          setInternalPageSize(next.pageSize);
+        }
+      }
+    },
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
-    initialState: {
-      pagination: { pageIndex: 0, pageSize: 25 },
-    },
   });
 
   const rows = table.getRowModel().rows;
-  const pageIndex = table.getState().pagination.pageIndex;
-  const pageSize = table.getState().pagination.pageSize;
   const totalCount = items.length;
   const startRow = totalCount === 0 ? 0 : pageIndex * pageSize + 1;
   const endRow = Math.min(totalCount, (pageIndex + 1) * pageSize);
@@ -241,6 +287,7 @@ export function WorkTable({ items, onSelectItem }: WorkTableProps) {
   const activeMobileDesc = sorting[0]?.desc ?? false;
 
   const handleMobileSortChange = (value: string) => {
+    setPageIndex(0);
     if (value === "attentionRank") {
       setSorting([{ id: "attentionRank", desc: false }]);
       return;
@@ -283,16 +330,24 @@ export function WorkTable({ items, onSelectItem }: WorkTableProps) {
           <TableHeader className="bg-muted/40">
             {table.getHeaderGroups().map((headerGroup) => (
               <TableRow key={headerGroup.id} className="hover:bg-transparent">
-                {headerGroup.headers.map((header) => (
-                  <TableHead key={header.id}>
-                    {header.isPlaceholder
-                      ? null
-                      : flexRender(
-                          header.column.columnDef.header,
-                          header.getContext(),
-                        )}
-                  </TableHead>
-                ))}
+                {headerGroup.headers.map((header) => {
+                  const alignRight =
+                    (header.column.columnDef.meta as { align?: string } | undefined)
+                      ?.align === "right";
+                  return (
+                    <TableHead
+                      key={header.id}
+                      className={alignRight ? "text-right" : undefined}
+                    >
+                      {header.isPlaceholder
+                        ? null
+                        : flexRender(
+                            header.column.columnDef.header,
+                            header.getContext(),
+                          )}
+                    </TableHead>
+                  );
+                })}
               </TableRow>
             ))}
           </TableHeader>
@@ -303,17 +358,8 @@ export function WorkTable({ items, onSelectItem }: WorkTableProps) {
                 <TableRow
                   key={row.id}
                   onClick={() => onSelectItem(item)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      onSelectItem(item);
-                    }
-                  }}
-                  tabIndex={0}
-                  role="button"
-                  aria-label={`Inspect ${item.id} ${item.title}`}
                   className={cn(
-                    "cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                    "cursor-pointer",
                     item.isOverdue && "bg-red-500/[0.03] dark:bg-red-500/[0.05]",
                     !item.isOverdue &&
                       item.isBlocked &&
@@ -340,82 +386,82 @@ export function WorkTable({ items, onSelectItem }: WorkTableProps) {
         {rows.map((row) => {
           const item = row.original;
           return (
-            <button
+            <Card
               key={row.id}
-              type="button"
               onClick={() => onSelectItem(item)}
-              className="w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-lg cursor-pointer"
+              className={cn(
+                "p-3.5 space-y-2.5 transition-colors hover:border-foreground/25 cursor-pointer",
+                item.isOverdue &&
+                  "border-l-4 border-l-red-500 dark:border-l-red-400",
+                !item.isOverdue &&
+                  item.isBlocked &&
+                  "border-l-4 border-l-amber-500 dark:border-l-amber-400",
+                !item.isOverdue &&
+                  !item.isBlocked &&
+                  item.isDueToday &&
+                  "border-l-4 border-l-blue-500 dark:border-l-blue-400",
+              )}
             >
-              <Card
-                className={cn(
-                  "p-3.5 space-y-2.5 transition-colors hover:border-foreground/25",
-                  item.isOverdue &&
-                    "border-l-4 border-l-red-500 dark:border-l-red-400",
-                  !item.isOverdue &&
-                    item.isBlocked &&
-                    "border-l-4 border-l-amber-500 dark:border-l-amber-400",
-                  !item.isOverdue &&
-                    !item.isBlocked &&
-                    item.isDueToday &&
-                    "border-l-4 border-l-blue-500 dark:border-l-blue-400",
-                )}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="font-mono text-[11px] text-muted-foreground">
-                      {item.id}
-                    </span>
-                    {item.isOverdue && (
-                      <Badge variant="danger" className="text-[10px] px-1.5 py-0 font-mono">
-                        {item.daysOverdue}d overdue
-                      </Badge>
-                    )}
-                    {item.isDueToday && !item.isOverdue && (
-                      <Badge variant="info" className="text-[10px] px-1.5 py-0">
-                        Due today
-                      </Badge>
-                    )}
-                  </div>
-                  <span
-                    className={cn(
-                      "font-mono text-xs shrink-0",
-                      item.isOverdue
-                        ? "font-semibold text-red-600 dark:text-red-400"
-                        : item.isDueToday
-                          ? "font-semibold text-blue-600 dark:text-blue-400"
-                          : "text-muted-foreground",
-                    )}
-                  >
-                    {formatDisplayDate(item.due)}
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
+                    {item.id}
                   </span>
+                  {item.isOverdue && (
+                    <Badge variant="danger" className="text-[10px] px-1.5 py-0 font-mono tabular-nums">
+                      {item.daysOverdue}d overdue
+                    </Badge>
+                  )}
+                  {item.isDueToday && !item.isOverdue && (
+                    <Badge variant="info" className="text-[10px] px-1.5 py-0">
+                      Due today
+                    </Badge>
+                  )}
                 </div>
+                <span
+                  className={cn(
+                    "font-mono text-xs shrink-0 tabular-nums",
+                    item.isOverdue
+                      ? "font-semibold text-red-600 dark:text-red-400"
+                      : item.isDueToday
+                        ? "font-semibold text-blue-600 dark:text-blue-400"
+                        : "text-muted-foreground",
+                  )}
+                >
+                  {formatDisplayDate(item.due)}
+                </span>
+              </div>
 
-                <div>
-                  <div
-                    className={cn(
-                      "text-sm font-medium leading-snug",
-                      item.isDone && "text-muted-foreground line-through",
-                    )}
-                  >
-                    {item.title}
-                  </div>
-                  <div className="mt-1 text-xs text-muted-foreground">
-                    <span className="font-medium text-foreground/80">
-                      {item.client}
-                    </span>{" "}
-                    · {item.brand} · {item.type}
-                  </div>
+              <div>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onSelectItem(item);
+                  }}
+                  className={cn(
+                    "text-left text-sm font-medium leading-snug hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-xs cursor-pointer",
+                    item.isDone && "text-muted-foreground line-through",
+                  )}
+                >
+                  {item.title}
+                </button>
+                <div className="mt-1 text-xs text-muted-foreground">
+                  <span className="font-medium text-foreground/80">
+                    {item.client}
+                  </span>{" "}
+                  · {item.brand} · {item.type}
                 </div>
+              </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-border/60">
-                  <div className="flex items-center gap-2">
-                    <StatusBadge status={item.status} />
-                    <PriorityBadge priority={item.priority} muted={item.isDone} />
-                  </div>
-                  <OwnerAvatars owners={item.resolvedOwners} />
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-border/60">
+                <div className="flex items-center gap-2">
+                  <StatusBadge status={item.status} />
+                  <PriorityBadge priority={item.priority} muted={item.isDone} />
                 </div>
-              </Card>
-            </button>
+                <OwnerAvatars owners={item.resolvedOwners} />
+              </div>
+            </Card>
           );
         })}
       </div>
@@ -424,7 +470,7 @@ export function WorkTable({ items, onSelectItem }: WorkTableProps) {
       {totalCount > 0 && (
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pt-1 text-xs text-muted-foreground">
           <div className="flex items-center gap-3">
-            <span>
+            <span className="tabular-nums">
               Showing <strong className="font-mono text-foreground">{startRow}</strong>
               –<strong className="font-mono text-foreground">{endRow}</strong> of{" "}
               <strong className="font-mono text-foreground">{totalCount}</strong>{" "}
@@ -433,9 +479,10 @@ export function WorkTable({ items, onSelectItem }: WorkTableProps) {
             {sorting[0]?.id !== "attentionRank" && (
               <button
                 type="button"
-                onClick={() =>
-                  setSorting([{ id: "attentionRank", desc: false }])
-                }
+                onClick={() => {
+                  setPageIndex(0);
+                  setSorting([{ id: "attentionRank", desc: false }]);
+                }}
                 className="underline underline-offset-2 hover:text-foreground cursor-pointer"
               >
                 Reset sort
@@ -473,7 +520,7 @@ export function WorkTable({ items, onSelectItem }: WorkTableProps) {
                 <ChevronLeft className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">Prev</span>
               </Button>
-              <span className="px-2 font-mono text-xs text-foreground">
+              <span className="px-2 font-mono text-xs text-foreground tabular-nums">
                 {pageIndex + 1} / {Math.max(1, table.getPageCount())}
               </span>
               <Button
@@ -514,7 +561,7 @@ function SortableHeader({
       onClick={() => column.toggleSorting(sorted === "asc")}
       className={cn(
         "inline-flex items-center gap-1 text-[11px] font-medium uppercase tracking-wider text-muted-foreground hover:text-foreground transition-colors cursor-pointer",
-        align === "right" && "ml-auto flex-row-reverse",
+        align === "right" && "w-full justify-start flex-row-reverse",
       )}
     >
       <span>{label}</span>

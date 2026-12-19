@@ -96,17 +96,28 @@ export function NeedsAttentionSection({
     return { overdue, blocked, urgent, dueToday };
   }, [items]);
 
+  // If a previously selected tier becomes empty (e.g. after switching client scope),
+  // fall back cleanly to "all" so we never render an empty card.
+  const activeTier: TierFilter =
+    tier !== "all" &&
+    ((tier === "overdue" && counts.overdue === 0) ||
+      (tier === "blocked" && counts.blocked === 0) ||
+      (tier === "urgent" && counts.urgent === 0) ||
+      (tier === "due_today" && counts.dueToday === 0))
+      ? "all"
+      : tier;
+
   const filteredItems = useMemo(() => {
-    if (tier === "all") return items;
-    if (tier === "overdue") {
+    if (activeTier === "all") return items;
+    if (activeTier === "overdue") {
       return items.filter(
         (i) =>
           i.attentionCategory === "overdue_blocked" ||
           i.attentionCategory === "overdue",
       );
     }
-    return items.filter((i) => i.attentionCategory === tier);
-  }, [items, tier]);
+    return items.filter((i) => i.attentionCategory === activeTier);
+  }, [items, activeTier]);
 
   const visibleItems = expanded
     ? filteredItems
@@ -156,25 +167,25 @@ export function NeedsAttentionSection({
         </div>
 
         <Tabs
-          value={tier}
+          value={activeTier}
           onValueChange={(value) => {
             setTier(value as TierFilter);
             setExpanded(false);
           }}
-          className="w-full sm:w-auto overflow-x-auto"
+          className="w-full sm:w-auto overflow-x-auto pb-0.5"
         >
           <TabsList className="w-max">
             <TabsTrigger value="all">All ({items.length})</TabsTrigger>
-            <TabsTrigger value="overdue">
+            <TabsTrigger value="overdue" disabled={counts.overdue === 0}>
               Overdue ({counts.overdue})
             </TabsTrigger>
-            <TabsTrigger value="blocked">
+            <TabsTrigger value="blocked" disabled={counts.blocked === 0}>
               Blocked ({counts.blocked})
             </TabsTrigger>
-            <TabsTrigger value="urgent">
+            <TabsTrigger value="urgent" disabled={counts.urgent === 0}>
               Urgent ({counts.urgent})
             </TabsTrigger>
-            <TabsTrigger value="due_today">
+            <TabsTrigger value="due_today" disabled={counts.dueToday === 0}>
               Today ({counts.dueToday})
             </TabsTrigger>
           </TabsList>
@@ -185,11 +196,10 @@ export function NeedsAttentionSection({
         {visibleItems.map((item) => {
           const accent = getTierAccent(item.attentionCategory);
           return (
-            <button
+            <div
               key={item.id}
-              type="button"
               onClick={() => onSelectItem(item)}
-              className="group relative flex w-full flex-col gap-2.5 px-4 py-3.5 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:flex-row sm:items-center sm:justify-between sm:gap-4 cursor-pointer"
+              className="group relative flex w-full flex-col gap-2.5 px-4 py-3.5 text-left transition-colors hover:bg-muted/50 sm:flex-row sm:items-center sm:justify-between sm:gap-4 cursor-pointer"
             >
               {/* Left severity strip */}
               <span
@@ -202,7 +212,7 @@ export function NeedsAttentionSection({
 
               <div className="min-w-0 flex-1 pl-1.5 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono text-[11px] font-medium text-muted-foreground">
+                  <span className="font-mono text-[11px] font-medium text-muted-foreground tabular-nums">
                     {item.id}
                   </span>
                   {item.attentionCategory === "overdue_blocked" && (
@@ -212,7 +222,7 @@ export function NeedsAttentionSection({
                     </Badge>
                   )}
                   {item.isOverdue && (
-                    <Badge variant="danger" className="text-[10px] px-1.5 py-0 font-mono">
+                    <Badge variant="danger" className="text-[10px] px-1.5 py-0 font-mono tabular-nums">
                       {item.daysOverdue}d overdue
                     </Badge>
                   )}
@@ -224,8 +234,17 @@ export function NeedsAttentionSection({
                   )}
                 </div>
 
-                <div className="text-sm font-medium text-foreground group-hover:underline decoration-border underline-offset-2 leading-snug">
-                  {item.title}
+                <div>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onSelectItem(item);
+                    }}
+                    className="text-left text-sm font-medium text-foreground group-hover:underline hover:underline decoration-border underline-offset-2 leading-snug focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-xs cursor-pointer"
+                  >
+                    {item.title}
+                  </button>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
@@ -250,7 +269,7 @@ export function NeedsAttentionSection({
                   <OwnerAvatars owners={item.resolvedOwners} />
                   <span
                     className={cn(
-                      "min-w-[54px] text-right font-mono text-xs",
+                      "min-w-[54px] text-right font-mono text-xs tabular-nums",
                       item.isOverdue
                         ? "font-semibold text-red-600 dark:text-red-400"
                         : item.isDueToday
@@ -263,7 +282,7 @@ export function NeedsAttentionSection({
                   <ChevronRight className="hidden sm:block h-4 w-4 text-muted-foreground/50 transition-transform group-hover:translate-x-0.5 group-hover:text-foreground" />
                 </div>
               </div>
-            </button>
+            </div>
           );
         })}
       </Card>

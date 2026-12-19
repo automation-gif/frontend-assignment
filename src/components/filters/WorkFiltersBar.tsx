@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { RotateCcw, Search, SlidersHorizontal, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -66,6 +66,15 @@ export function WorkFiltersBar({
 }: WorkFiltersBarProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const activeCount = countActiveFilters(filters);
+
+  useEffect(() => {
+    const media = window.matchMedia("(min-width: 768px)");
+    const handleChange = (e: MediaQueryListEvent) => {
+      if (e.matches) setMobileOpen(false);
+    };
+    media.addEventListener("change", handleChange);
+    return () => media.removeEventListener("change", handleChange);
+  }, []);
 
   const filterSelects = (
     <>
@@ -181,6 +190,8 @@ export function WorkFiltersBar({
         <div className="relative flex-1 min-w-[210px]">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
+            id="work-search"
+            name="work-search"
             type="search"
             value={filters.search}
             onChange={(e) =>
@@ -188,7 +199,7 @@ export function WorkFiltersBar({
             }
             placeholder="Search job ID, title, client, brand, or owner..."
             aria-label="Search work items"
-            className="pl-9 pr-8"
+            className="pl-9 pr-8 [&::-webkit-search-cancel-button]:appearance-none"
           />
           {filters.search && (
             <button

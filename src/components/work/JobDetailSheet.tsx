@@ -175,7 +175,9 @@ export function JobDetailSheet({
                     {item.isDone
                       ? "Completed"
                       : item.isOverdue
-                        ? `${item.daysOverdue} days past due`
+                        ? `${item.daysOverdue} ${
+                            item.daysOverdue === 1 ? "day" : "days"
+                          } past due`
                         : item.isDueToday
                           ? "Due today"
                           : `In ${item.daysUntilDue} ${

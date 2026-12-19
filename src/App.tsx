@@ -1,5 +1,8 @@
 import { useMemo, useState } from "react";
+import type { SortingState } from "@tanstack/react-table";
+import { Download } from "lucide-react";
 import { Toaster, toast } from "sonner";
+import { Button } from "@/components/ui/button";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AppShell } from "@/components/layout/AppShell";
 import { PageHeader } from "@/components/dashboard/PageHeader";
@@ -19,6 +22,7 @@ import {
 } from "@/components/shared/StateFeedback";
 import { useTheme } from "@/hooks/useTheme";
 import { useWorkData } from "@/hooks/useWorkData";
+import { downloadWorkItemsCsv } from "@/lib/export-csv";
 import {
   applyWorkFilters,
   computeAttentionMetrics,
@@ -48,6 +52,10 @@ export function App() {
   const [selectedItem, setSelectedItem] = useState<EnrichedWorkItem | null>(
     null,
   );
+  const [sorting, setSorting] = useState<SortingState>([
+    { id: "attentionRank", desc: false },
+  ]);
+  const [pageSize, setPageSize] = useState(25);
 
   // Scope items by sidebar client selection so header, summary cards,
   // Needs Attention, and table stay coherent when drilling into a client.
@@ -139,6 +147,21 @@ export function App() {
     toast.info(`Filtered by ${person ? person.name : initials}`);
   };
 
+  const handleExportCsv = () => {
+    if (filteredItems.length === 0) return;
+    const scopeSlug =
+      filters.client === "all"
+        ? "all-clients"
+        : filters.client.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+    const filename = `all-work-${scopeSlug}-${today}.csv`;
+    downloadWorkItemsCsv(filteredItems, filename);
+    toast.success(
+      `Exported ${filteredItems.length} ${
+        filteredItems.length === 1 ? "job" : "jobs"
+      } to CSV`,
+    );
+  };
+
   return (
     <TooltipProvider delayDuration={200}>
       <AppShell
@@ -185,15 +208,33 @@ export function App() {
             )}
 
             <section aria-label="All work table" className="space-y-4">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <div className="flex flex-wrap items-end justify-between gap-3">
                 <div>
                   <h2 className="text-base font-semibold tracking-tight text-foreground">
                     All Jobs
                   </h2>
-                  <p className="text-xs text-muted-foreground">
-                    {filteredItems.length} of {items.length} jobs shown · Click any row for full job details and owner roles.
+                  <p
+                    className="text-xs text-muted-foreground"
+                    aria-live="polite"
+                  >
+                    {filters.client !== "all"
+                      ? `${filteredItems.length} of ${clientScopedItems.length} ${filters.client} jobs shown (${items.length} total)`
+                      : `${filteredItems.length} of ${items.length} jobs shown`}{" "}
+                    · Click any row for full job details and owner roles.
                   </p>
                 </div>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleExportCsv}
+                  disabled={filteredItems.length === 0}
+                  className="print:hidden"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  <span>Export CSV</span>
+                </Button>
               </div>
 
               <WorkFiltersBar
@@ -215,6 +256,10 @@ export function App() {
                 <WorkTable
                   items={filteredItems}
                   onSelectItem={setSelectedItem}
+                  sorting={sorting}
+                  onSortingChange={setSorting}
+                  pageSize={pageSize}
+                  onPageSizeChange={setPageSize}
                 />
               )}
             </section>

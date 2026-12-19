@@ -94,7 +94,7 @@
 
   html,
   body {
-    overflow-x: hidden;
+    overflow-x: clip;
   }
 
   body {
@@ -117,4 +117,11 @@
 }
 ::-webkit-scrollbar-thumb:hover {
   background: var(--muted-foreground);
+}
+
+@media print {
+  body {
+    background: #ffffff;
+    color: #181715;
+  }
 }

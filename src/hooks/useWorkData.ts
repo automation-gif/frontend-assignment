@@ -47,9 +47,12 @@ export function useWorkData(): UseWorkDataResult {
       setIsLoading(true);
       setError(null);
       try {
+        const baseUrl = import.meta.env.BASE_URL || "/";
         const [workRes, directoryRes] = await Promise.all([
-          fetch("/data/work-items.json", { signal: controller.signal }),
-          fetch("/data/people-and-clients.json", { signal: controller.signal }),
+          fetch(`${baseUrl}data/work-items.json`, { signal: controller.signal }),
+          fetch(`${baseUrl}data/people-and-clients.json`, {
+            signal: controller.signal,
+          }),
         ]);
 
         if (!workRes.ok) {

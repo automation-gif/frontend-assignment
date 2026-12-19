@@ -44,8 +44,15 @@ export function AppShell({
 
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col lg:flex-row">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:border focus:border-border focus:bg-card focus:px-3 focus:py-2 focus:text-xs focus:font-medium focus:text-foreground focus:shadow-md focus:outline-none focus:ring-2 focus:ring-ring print:hidden"
+      >
+        Skip to main content
+      </a>
+
       {/* Desktop persistent sidebar */}
-      <aside className="hidden lg:block lg:w-64 lg:shrink-0 border-r border-sidebar-border">
+      <aside className="hidden lg:block lg:w-64 lg:shrink-0 border-r border-sidebar-border print:hidden">
         <div className="sticky top-0 h-screen overflow-y-auto">
           <Sidebar
             today={today}
@@ -62,7 +69,7 @@ export function AppShell({
       </aside>
 
       {/* Tablet / Mobile compact top header */}
-      <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-border bg-background/95 px-4 py-2.5 backdrop-blur-xs lg:hidden">
+      <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-border bg-background/95 px-4 py-2.5 backdrop-blur-xs lg:hidden print:hidden">
         <div className="flex items-center gap-2.5 min-w-0">
           <Sheet open={mobileNavOpen} onOpenChange={setMobileNavOpen}>
             <SheetTrigger asChild>
@@ -118,7 +125,7 @@ export function AppShell({
       </header>
 
       {/* Main content area */}
-      <main className="flex-1 min-w-0">
+      <main id="main-content" tabIndex={-1} className="flex-1 min-w-0 focus:outline-none">
         <div className="mx-auto w-full max-w-[1320px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
           {children}
         </div>

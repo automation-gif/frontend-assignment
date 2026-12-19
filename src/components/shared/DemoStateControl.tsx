@@ -81,7 +81,6 @@ export function DemoStateControl({
               <DropdownMenuRadioItem
                 key={key}
                 value={key}
-                onSelect={() => onModeChange(key)}
                 className="relative flex cursor-pointer items-start gap-2.5 rounded-sm px-2.5 py-2 text-left text-sm outline-none hover:bg-accent focus:bg-accent"
               >
                 <span
